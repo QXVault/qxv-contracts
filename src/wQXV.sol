@@ -30,6 +30,7 @@ contract wQXV {
     }
 
     function lock(address asset, uint256 amount, bytes32 starkProof) external {
+        require(asset != address(0), "wQXV: zero asset");
         require(amount > 0, "wQXV: zero amount");
         bool ok = IERC20(asset).transferFrom(msg.sender, address(this), amount);
         require(ok, "wQXV: transferFrom failed");
@@ -38,6 +39,7 @@ contract wQXV {
     }
 
     function mint(address user, address asset, uint256 amount, bytes32 starkProof) external onlyBridge {
+        require(asset != address(0), "wQXV: zero asset");
         require(amount > 0, "wQXV: zero amount");
         require(totalMinted[asset] + amount <= reserves[asset], "wQXV: insufficient reserves");
         balances[user][asset] += amount;
@@ -53,6 +55,7 @@ contract wQXV {
     }
 
     function release(address user, address asset, uint256 amount) external onlyBridge {
+        require(asset != address(0), "wQXV: zero asset");
         require(user != address(0), "wQXV: zero user");
         require(amount > 0, "wQXV: zero amount");
         require(reserves[asset] >= amount, "wQXV: insufficient liquidity");

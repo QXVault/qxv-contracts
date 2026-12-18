@@ -28,33 +28,47 @@ contract DeployScript is Script {
         address feeTreasury;
     }
 
-    function run() external returns (Deployment memory d) {
+    /// @notice Deploy + wire, without broadcast. Use for tests and dry-runs.
+    function deploy() public returns (Deployment memory) {
         address admin = vm.envOr("ADMIN", msg.sender);
         address bridge = vm.envOr("BRIDGE", msg.sender);
         address treasury = vm.envOr("FEE_TREASURY", msg.sender);
         uint256 initialSupply = vm.envOr("INITIAL_SUPPLY", uint256(1_000_000_000_000e18));
-        uint16 feeBps = 50;
+        return _deploy(admin, bridge, treasury, initialSupply);
+    }
 
+    /// @notice Forge script entrypoint: deploy + broadcast + logs.
+    function run() external returns (Deployment memory) {
+        vm.startBroadcast();
+        Deployment memory d = deploy();
+        vm.stopBroadcast();
+        _log(d);
+        return d;
+    }
+
+    function _deploy(
+        address admin,
+        address bridge,
+        address treasury,
+        uint256 initialSupply
+    ) internal returns (Deployment memory d) {
         require(admin != address(0), "Deploy: zero admin");
         require(bridge != address(0), "Deploy: zero bridge");
         require(treasury != address(0), "Deploy: zero treasury");
+        require(initialSupply > 0, "Deploy: zero supply");
 
         d.admin = admin;
         d.feeTreasury = treasury;
 
-        vm.startBroadcast();
-
-        // 1-8: deploy contracts via deployCode (bytecode loaded from disk, not embedded)
         d.qc20 = deployCode("QC20.sol:QC20", abi.encode("QXV", "QXV", initialSupply));
         d.qc721 = deployCode("QC721.sol:QC721", abi.encode("QXV NFT", "QXVNFT"));
         d.wqxv = deployCode("wQXV.sol:wQXV", abi.encode(bridge));
         d.nameRegistry = deployCode("NameRegistry.sol:NameRegistry", abi.encode());
         d.commitments = deployCode("Commitments.sol:Commitments", abi.encode());
         d.policyRegistry = deployCode("PolicyRegistry.sol:PolicyRegistry", abi.encode());
-        d.p2pEscrow = deployCode("P2PEscrow.sol:P2PEscrow", abi.encode(treasury, feeBps));
+        d.p2pEscrow = deployCode("P2PEscrow.sol:P2PEscrow", abi.encode(treasury, 50));
         d.offrampEscrow = deployCode("OfframpEscrow.sol:OfframpEscrow", abi.encode(d.qc20));
 
-        // === QC20 wiring ===
         QC20 qc20 = QC20(d.qc20);
         qc20.setEscrow(address(this), true);
         qc20.escrowTransfer(admin, initialSupply);
@@ -62,14 +76,12 @@ contract DeployScript is Script {
         qc20.setEscrow(d.p2pEscrow, true);
         qc20.setEscrow(d.offrampEscrow, true);
 
-        // === PolicyRegistry: 5 services (quorum 3/5) ===
         PolicyRegistry pr = PolicyRegistry(d.policyRegistry);
         for (uint256 i = 0; i < 5; i++) {
             bytes32 svcId = keccak256(abi.encodePacked("policy-service-", i));
             pr.registerService(svcId);
         }
 
-        // === Admin transfer ===
         if (admin != address(this)) {
             qc20.transferAdmin(admin);
             NameRegistry(d.nameRegistry).transferAdmin(admin);
@@ -79,8 +91,10 @@ contract DeployScript is Script {
             OfframpEscrow(d.offrampEscrow).transferAdmin(admin);
         }
 
-        vm.stopBroadcast();
+        return d;
+    }
 
+    function _log(Deployment memory d) internal {
         console.log("=== QXV Deployment Complete ===");
         console.log("QC20:           ", d.qc20);
         console.log("QC721:          ", d.qc721);
@@ -92,7 +106,5 @@ contract DeployScript is Script {
         console.log("OfframpEscrow:  ", d.offrampEscrow);
         console.log("Admin:          ", d.admin);
         console.log("FeeTreasury:    ", d.feeTreasury);
-
-        return d;
     }
 }
