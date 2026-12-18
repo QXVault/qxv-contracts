@@ -14,7 +14,7 @@ Smart contracts (QC-Solidity) for the QXV ecosystem.
 
 ## Status
 
-Stage 0: Foundation.
+Stage 0: Foundation. First contract (QC20) in progress.
 
 ## Docs
 

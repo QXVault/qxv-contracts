@@ -1,3 +1,9 @@
+# Foundry
+out/
+cache/
+broadcast/
+
+# General
 .env
 .env.local
 *.log
