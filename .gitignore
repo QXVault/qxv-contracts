@@ -2,12 +2,33 @@
 out/
 cache/
 broadcast/
+lcov.info
 
 # General
 .env
-.env.local
+.env.*
 *.log
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+# Secrets — NEVER commit
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+keystore/
+secrets/
+secret/
+mnemonic*
+*secret*
+*private*
+wallet.json
+credentials.json
+deployer-key*
+private-key*
+.env.production
+.env.mainnet
+.env.testnet
