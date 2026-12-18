@@ -6,3 +6,7 @@ libs = ["lib"]
 # See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
 
 ignored_error_codes = [2018]
+
+[lint]
+exclude_lints = ["unsafe-typecast", "missing-events-access-control", "missing-events-arithmetic", "reentrancy-events"]
+

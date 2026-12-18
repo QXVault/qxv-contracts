@@ -4,11 +4,7 @@ pragma solidity ^0.8.24;
 /// @title wQXV — wrapped assets with reserves
 /// @notice Lock external asset -> bridge mints wQXV. Burn wQXV -> bridge releases asset.
 /// @dev Only the trusted bridge can mint and release. Reserves must always back totalMinted.
-interface IERC20 {
-    function transfer(address to, uint256 amount) external returns (bool);
-    function transferFrom(address from, address to, uint256 amount) external returns (bool);
-    function balanceOf(address account) external view returns (uint256);
-}
+import "./interfaces/IERC20.sol";
 
 contract wQXV {
     address public bridge;
@@ -57,6 +53,7 @@ contract wQXV {
     }
 
     function release(address user, address asset, uint256 amount) external onlyBridge {
+        require(user != address(0), "wQXV: zero user");
         require(amount > 0, "wQXV: zero amount");
         require(reserves[asset] >= amount, "wQXV: insufficient liquidity");
         reserves[asset] -= amount;

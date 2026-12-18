@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-interface IERC20 {
-    function transfer(address to, uint256 amount) external returns (bool);
-    function transferFrom(address from, address to, uint256 amount) external returns (bool);
-    function balanceOf(address account) external view returns (uint256);
-}
+import "./interfaces/IERC20.sol";
 
 /// @title P2PEscrow — QXV P2P escrow
 /// @notice Seller funds escrow -> buyer pays fiat off-chain -> seller releases -> buyer gets QXV (minus platform fee).

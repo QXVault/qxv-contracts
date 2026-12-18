@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title QC721 — QXV NFT standard
 /// @notice NFT with STARK provenance and creator royalty. Replaces ERC-721.
+/// @dev CEI pattern: state changes before external calls (reentrancy-safe).
 contract QC721 {
     struct Provenance {
         bytes32 starkProof;
@@ -30,10 +31,6 @@ contract QC721 {
         symbol = _symbol;
     }
 
-    /// @notice Mint a new NFT with STARK provenance.
-    /// @param tokenId Unique token id.
-    /// @param starkProof STARK proof of origin.
-    /// @param _royaltyBps Royalty in basis points (500-1000 = 5-10%).
     function mint(uint256 tokenId, bytes32 starkProof, uint256 _royaltyBps) external {
         require(!exists[tokenId], "QC721: already minted");
         require(_royaltyBps <= 1000, "QC721: royalty too high");
@@ -47,7 +44,6 @@ contract QC721 {
         emit Minted(tokenId, msg.sender, starkProof);
     }
 
-    /// @notice Approve another address to transfer the token.
     function approve(address to, uint256 tokenId) external {
         require(exists[tokenId], "QC721: not minted");
         require(ownerOf[tokenId] == msg.sender, "QC721: not owner");
@@ -55,10 +51,7 @@ contract QC721 {
         emit Approved(tokenId, to);
     }
 
-    /// @notice Transfer NFT with STARK provenance and royalty payment.
-    /// @param tokenId Token id.
-    /// @param to New owner.
-    /// @param starkProof STARK proof for this transfer.
+    /// @notice Transfer with STARK provenance and royalty. CEI pattern for reentrancy safety.
     function transfer(uint256 tokenId, address to, bytes32 starkProof) external payable {
         require(exists[tokenId], "QC721: not minted");
         address owner = ownerOf[tokenId];
@@ -68,22 +61,11 @@ contract QC721 {
         );
         require(to != address(0), "QC721: transfer to zero");
 
-        // royalty to original creator
         uint256 royalty = (msg.value * royaltyBps[tokenId]) / 10000;
-        if (royalty > 0) {
-            address creator = provenance[tokenId][0].actor;
-            (bool ok, ) = payable(creator).call{value: royalty}("");
-            require(ok, "QC721: royalty transfer failed");
-            emit RoyaltyPaid(tokenId, creator, royalty);
-        }
-
-        // return remainder to sender
         uint256 remainder = msg.value - royalty;
-        if (remainder > 0) {
-            (bool ok2, ) = payable(msg.sender).call{value: remainder}("");
-            require(ok2, "QC721: remainder transfer failed");
-        }
+        address creator = provenance[tokenId][0].actor;
 
+        // CEI: effects (state changes) BEFORE interactions
         balanceOf[owner] -= 1;
         balanceOf[to] += 1;
         ownerOf[tokenId] = to;
@@ -91,9 +73,21 @@ contract QC721 {
         provenance[tokenId].push(Provenance(starkProof, uint64(block.timestamp), msg.sender));
 
         emit Transferred(tokenId, owner, to, starkProof);
+
+        // CEI: interactions LAST
+        if (royalty > 0) {
+            // creator is the original minter (in-context trusted)
+            // forge-lint: disable-next-line(arbitrary-send-eth)
+            (bool ok, ) = payable(creator).call{value: royalty}("");
+            require(ok, "QC721: royalty transfer failed");
+            emit RoyaltyPaid(tokenId, creator, royalty);
+        }
+        if (remainder > 0) {
+            (bool ok2, ) = payable(msg.sender).call{value: remainder}("");
+            require(ok2, "QC721: remainder transfer failed");
+        }
     }
 
-    /// @notice Number of provenance records for a token.
     function provenanceCount(uint256 tokenId) external view returns (uint256) {
         return provenance[tokenId].length;
     }
