@@ -20,7 +20,7 @@ Smart contracts (QC-Solidity) for the QXV ecosystem — Quantum X Vault.
 | [`Deploy.s.sol`](script/Deploy.s.sol) | 25 | DeployScript: deployCode (no EIP-170 overflow), full wiring |
 | [`AttackSim.t.sol`](test/AttackSim.t.sol) | 22 | Attack simulations: reentrancy, signature reuse, whitelist escape, double-reveal, threshold bypass, admin takeover, bridge spoofing |
 
-**Total: 225 tests, 0 failed.**
+**Total: 236 tests, 0 failed** (225 unit + 11 fuzz × 256 runs).
 
 ## Interfaces
 
@@ -106,3 +106,4 @@ Run `forge test --gas-report` for per-function gas costs.
 ## License
 
 MIT (to be added at testnet stage).
+
